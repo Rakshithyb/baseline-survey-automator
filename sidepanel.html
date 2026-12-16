@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Baseline Survey Automator</title>
+  <link rel="stylesheet" href="sidepanel.css" />
+</head>
+
+<body>
+  <!-- Interactive White Particle Trail Canvas -->
+  <canvas id="particleCanvas"></canvas>
+
+  <!-- Background Backdrop Blur Layer -->
+  <div class="bg-overlay"></div>
+
+  <div class="app">
+    <header class="header animate-fade-down">
+      <div class="header-title">
+        <div class="logo-wrapper">
+          <span class="logo-dot" aria-hidden="true"></span>
+          <span class="logo-pulse" aria-hidden="true"></span>
+        </div>
+        <div>
+          <h1 class="glow-text">Baseline Automator</h1>
+          <p class="subtitle">Multi-Step UI Workflow Engine</p>
+        </div>
+      </div>
+      <span id="statusBadge" class="badge badge-idle">Idle</span>
+    </header>
+
+    <!-- Card 1: Load Numbers -->
+    <section class="card animate-fade-up delay-1">
+      <div class="card-header">
+        <div class="card-header-title">
+          <svg class="card-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+            <polyline points="17 8 12 3 7 8" />
+            <line x1="12" y1="3" x2="12" y2="15" />
+          </svg>
+          <h2>1. Load Numbers</h2>
+        </div>
+        <div class="log-actions">
+          <span id="queueCountBadge" class="muted-pill">0 loaded</span>
+          <button id="clearNumbersBtn" type="button" class="btn-link btn-link-danger" disabled>
+            Clear All
+          </button>
+        </div>
+      </div>
+
+      <label for="fileInput" class="file-drop">
+        <input id="fileInput" type="file" accept=".csv,.txt,text/csv,text/plain" />
+        <div class="file-drop-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+            <polyline points="14 2 14 8 20 8" />
+            <line x1="12" y1="18" x2="12" y2="12" />
+            <polyline points="9 15 12 12 15 15" />
+          </svg>
+        </div>
+        <span class="file-drop-title">Upload CSV or TXT file</span>
+        <span id="fileNameLabel" class="file-drop-sub">One number per line or first CSV column</span>
+      </label>
+
+      <div class="paste-box">
+        <textarea id="pasteInput" rows="3" placeholder="Or paste numbers here (one per line)..."></textarea>
+        <button id="loadPastedBtn" type="button" class="btn btn-secondary btn-sm">
+          <span>Load Pasted Numbers</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Card 2: Progress -->
+    <section class="card animate-fade-up delay-2">
+      <div class="card-header">
+        <div class="card-header-title">
+          <svg class="card-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
+          </svg>
+          <h2>2. Progress</h2>
+        </div>
+        <span id="stepBadge" class="step-pill">READY</span>
+      </div>
+
+      <div id="progressText" class="progress-display">
+        No numbers loaded yet.
+      </div>
+      <div class="progress-bar-track">
+        <div id="progressBarFill" class="progress-bar-fill" style="width: 0%"></div>
+      </div>
+    </section>
+
+    <!-- Card 3: Controls -->
+    <section class="card animate-fade-up delay-3">
+      <div class="card-header">
+        <div class="card-header-title">
+          <svg class="card-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polygon points="5 3 19 12 5 21 5 3" />
+          </svg>
+          <h2>3. Controls</h2>
+        </div>
+      </div>
+
+      <div class="delay-row">
+        <label for="stepDelayInput">Step delay (seconds)</label>
+        <div class="input-wrapper">
+          <input id="stepDelayInput" type="number" min="0.5" max="60" step="0.5" value="2" />
+          <span class="input-unit">s</span>
+        </div>
+      </div>
+
+      <div class="controls-grid">
+        <button id="startBtn" type="button" class="btn btn-primary" disabled>
+          <svg class="btn-icon" viewBox="0 0 24 24" fill="currentColor">
+            <polygon points="5 3 19 12 5 21 5 3" />
+          </svg>
+          <span>Start Automation</span>
+        </button>
+        <button id="pauseBtn" type="button" class="btn btn-danger" disabled>
+          <svg class="btn-icon" viewBox="0 0 24 24" fill="currentColor">
+            <rect x="6" y="4" width="4" height="16" />
+            <rect x="14" y="4" width="4" height="16" />
+          </svg>
+          <span>Pause / Stop</span>
+        </button>
+        <button id="skipBtn" type="button" class="btn btn-secondary" disabled>
+          <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polygon points="5 4 15 12 5 20 5 4" />
+            <line x1="19" y1="5" x2="19" y2="19" />
+          </svg>
+          <span>Skip Number</span>
+        </button>
+        <button id="resetBtn" type="button" class="btn btn-secondary" disabled>
+          <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M23 4v6h-6" />
+            <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
+          </svg>
+          <span>Reset</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Card 4: Activity Log -->
+    <section class="card log-card animate-fade-up delay-4">
+      <div class="card-header">
+        <div class="card-header-title">
+          <svg class="card-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="8" y1="6" x2="21" y2="6" />
+            <line x1="8" y1="12" x2="21" y2="12" />
+            <line x1="8" y1="18" x2="21" y2="18" />
+            <line x1="3" y1="6" x2="3.01" y2="6" />
+            <line x1="3" y1="12" x2="3.01" y2="12" />
+            <line x1="3" y1="18" x2="3.01" y2="18" />
+          </svg>
+          <h2>Activity Log</h2>
+        </div>
+        <div class="log-actions">
+          <button id="exportBtn" type="button" class="btn-link" disabled>
+            Export CSV
+          </button>
+          <button id="clearLogBtn" type="button" class="btn-link">
+            Clear
+          </button>
+        </div>
+      </div>
+      <div id="activityLog" class="log-list" aria-live="polite">
+        <div class="log-entry log-info">Ready. Upload a CSV/TXT or paste numbers to begin.</div>
+      </div>
+    </section>
+  </div>
+
+  <script src="sidepanel.js"></script>
+</body>
+
+</html>

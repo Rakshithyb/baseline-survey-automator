@@ -1,0 +1,689 @@
+:root {
+    --bg-dark: #0a0c1b;
+    --glass-bg: rgba(255, 255, 255, 0.07);
+    --glass-bg-hover: rgba(255, 255, 255, 0.12);
+    --glass-card: rgba(25, 20, 50, 0.45);
+    --glass-border: rgba(255, 255, 255, 0.18);
+    --glass-border-hover: rgba(255, 255, 255, 0.35);
+    --glass-shadow: 0 12px 40px 0 rgba(10, 8, 30, 0.55);
+
+    --text-main: #ffffff;
+    --text-muted: #c084fc;
+    --text-sub: #e9d5ff;
+    --text-dim: #94a3b8;
+
+    --accent-purple: #a855f7;
+    --accent-lavender: #d8b4fe;
+
+    --primary: #ffffff;
+    --primary-text: #0f172a;
+    --primary-glow: rgba(255, 255, 255, 0.5);
+    --primary-gradient: linear-gradient(135deg, #ffffff 0%, #f1f5f9 100%);
+
+    --danger: #ef4444;
+    --danger-gradient: linear-gradient(135deg, #f87171 0%, #dc2626 100%);
+
+    --success-bg: rgba(52, 211, 153, 0.18);
+    --success-text: #6ee7b7;
+    --success-border: rgba(110, 231, 183, 0.4);
+
+    --warn-bg: rgba(251, 191, 36, 0.18);
+    --warn-text: #fde047;
+    --warn-border: rgba(253, 224, 71, 0.4);
+
+    --error-bg: rgba(248, 113, 113, 0.18);
+    --error-text: #fca5a5;
+    --error-border: rgba(252, 165, 165, 0.4);
+
+    --radius-full: 9999px;
+    --radius-lg: 20px;
+    --radius-md: 14px;
+    --radius-sm: 8px;
+
+    --transition-smooth: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+html,
+body {
+    width: 385px;
+    min-height: 570px;
+    background: var(--bg-dark) url("background.svg") center / cover no-repeat fixed;
+    color: var(--text-main);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Inter", sans-serif;
+    font-size: 13px;
+    line-height: 1.5;
+    overflow-x: hidden;
+    position: relative;
+}
+
+/* Background overlay for high contrast & Silvia twilight atmosphere */
+.bg-overlay {
+    position: fixed;
+    inset: 0;
+    background: radial-gradient(circle at 50% 10%, rgba(30, 20, 60, 0.3), rgba(10, 12, 27, 0.8));
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    pointer-events: none;
+    z-index: 0;
+}
+
+/* Interactive White Canvas overlay on top of all elements with pointer-events: none */
+#particleCanvas {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    pointer-events: none;
+    z-index: 9999;
+}
+
+/* Container */
+.app {
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    padding: 15px;
+    display: flex;
+    flex-direction: column;
+    gap: 13px;
+}
+
+/* Header */
+.header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 11px 16px;
+    background: var(--glass-bg);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius-full);
+    box-shadow: var(--glass-shadow);
+}
+
+.header-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.logo-wrapper {
+    position: relative;
+    width: 14px;
+    height: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.logo-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: #ffffff;
+    box-shadow: 0 0 12px #ffffff;
+    position: relative;
+    z-index: 2;
+}
+
+.logo-pulse {
+    position: absolute;
+    inset: -4px;
+    border-radius: 50%;
+    background: rgba(216, 180, 254, 0.5);
+    animation: pulseGlow 2.2s infinite var(--transition-smooth);
+    z-index: 1;
+}
+
+h1 {
+    font-size: 14.5px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    color: #ffffff;
+}
+
+.glow-text {
+    background: linear-gradient(180deg, #ffffff 0%, #e9d5ff 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+
+.subtitle {
+    font-size: 10.5px;
+    color: var(--accent-lavender);
+    font-weight: 500;
+    letter-spacing: 0.01em;
+}
+
+/* Badges */
+.badge {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 4px 12px;
+    border-radius: var(--radius-full);
+    border: 1px solid var(--glass-border);
+    transition: all 0.3s var(--transition-smooth);
+    letter-spacing: 0.02em;
+}
+
+.badge-idle {
+    background: rgba(255, 255, 255, 0.08);
+    color: #e2e8f0;
+    border-color: rgba(255, 255, 255, 0.2);
+}
+
+.badge-running {
+    background: var(--success-bg);
+    color: var(--success-text);
+    border-color: var(--success-border);
+    box-shadow: 0 0 14px rgba(110, 231, 183, 0.35);
+    animation: pulseBadge 1.8s infinite ease-in-out;
+}
+
+/* Glassmorphic Cards (Silvia Capsule Styling) */
+.card {
+    background: var(--glass-card);
+    backdrop-filter: blur(24px);
+    -webkit-backdrop-filter: blur(24px);
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius-lg);
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    box-shadow: var(--glass-shadow);
+    transition: border-color 0.3s var(--transition-smooth), transform 0.3s var(--transition-smooth);
+}
+
+.card:hover {
+    border-color: var(--glass-border-hover);
+}
+
+.card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.card-header-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.card-icon {
+    width: 15px;
+    height: 15px;
+    color: var(--accent-lavender);
+    flex-shrink: 0;
+}
+
+h2 {
+    font-size: 11.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    color: #f3e8ff;
+}
+
+.muted-pill,
+.step-pill {
+    font-size: 10.5px;
+    font-weight: 600;
+    padding: 3px 10px;
+    border-radius: var(--radius-full);
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid var(--glass-border);
+    color: #e9d5ff;
+}
+
+.step-pill {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    color: #ffffff;
+    background: rgba(168, 85, 247, 0.25);
+    border-color: rgba(216, 180, 254, 0.45);
+    box-shadow: 0 0 12px rgba(168, 85, 247, 0.3);
+}
+
+/* File Drop Zone (Silvia Pill Design) */
+.file-drop {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding: 16px;
+    border: 1.5px dashed rgba(255, 255, 255, 0.22);
+    border-radius: var(--radius-md);
+    background: rgba(0, 0, 0, 0.25);
+    cursor: pointer;
+    text-align: center;
+    transition: all 0.25s var(--transition-smooth);
+}
+
+.file-drop:hover {
+    border-color: var(--accent-lavender);
+    background: rgba(168, 85, 247, 0.12);
+    transform: translateY(-1px);
+}
+
+.file-drop input[type="file"] {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+    width: 100%;
+    height: 100%;
+}
+
+.file-drop-icon {
+    width: 30px;
+    height: 30px;
+    color: var(--accent-lavender);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 2px;
+    transition: transform 0.3s var(--transition-smooth);
+}
+
+.file-drop:hover .file-drop-icon {
+    transform: translateY(-3px) scale(1.1);
+    color: #ffffff;
+}
+
+.file-drop-title {
+    font-weight: 600;
+    font-size: 12px;
+    color: #ffffff;
+}
+
+.file-drop-sub {
+    font-size: 10.5px;
+    color: #c084fc;
+}
+
+/* Inputs & Textarea */
+.paste-box {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+textarea {
+    width: 100%;
+    resize: vertical;
+    min-height: 58px;
+    padding: 10px 12px;
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius-md);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 11.5px;
+    color: #ffffff;
+    background: rgba(0, 0, 0, 0.3);
+    backdrop-filter: blur(12px);
+    outline: none;
+    transition: border-color 0.2s var(--transition-smooth), box-shadow 0.2s var(--transition-smooth);
+}
+
+textarea:focus {
+    border-color: var(--accent-lavender);
+    box-shadow: 0 0 0 3px rgba(168, 85, 247, 0.3);
+}
+
+/* Progress Display */
+.progress-display {
+    font-size: 12px;
+    font-weight: 600;
+    color: #f3e8ff;
+    word-break: break-word;
+}
+
+.progress-bar-track {
+    width: 100%;
+    height: 8px;
+    background: rgba(0, 0, 0, 0.4);
+    border-radius: var(--radius-full);
+    overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    position: relative;
+}
+
+.progress-bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #c084fc 0%, #a855f7 50%, #ffffff 100%);
+    border-radius: var(--radius-full);
+    transition: width 0.35s var(--transition-smooth);
+    box-shadow: 0 0 14px rgba(168, 85, 247, 0.7);
+    position: relative;
+    overflow: hidden;
+}
+
+.progress-bar-fill::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.5) 50%, transparent 100%);
+    animation: shimmer 2s infinite linear;
+}
+
+/* Delay Input Row */
+.delay-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 11.5px;
+    color: #e9d5ff;
+}
+
+.input-wrapper {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    background: rgba(0, 0, 0, 0.3);
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius-full);
+    padding: 3px 10px;
+}
+
+.input-wrapper input[type="number"] {
+    width: 48px;
+    background: transparent;
+    border: none;
+    font-size: 12px;
+    font-weight: 600;
+    text-align: right;
+    color: #ffffff;
+    outline: none;
+}
+
+.input-unit {
+    font-size: 11px;
+    color: var(--accent-lavender);
+}
+
+/* Controls Grid & Silvia Pill Button Styling */
+.controls-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 9px;
+}
+
+.btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    border: 1px solid transparent;
+    border-radius: var(--radius-full);
+    padding: 9px 14px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.22s var(--transition-smooth);
+    user-select: none;
+    position: relative;
+    overflow: hidden;
+}
+
+.btn-sm {
+    padding: 7px 14px;
+    font-size: 11.5px;
+}
+
+.btn-icon {
+    width: 13px;
+    height: 13px;
+    flex-shrink: 0;
+}
+
+.btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+    transform: none !important;
+    box-shadow: none !important;
+}
+
+/* Silvia Style White Primary Pill Button */
+.btn-primary {
+    background: var(--primary-gradient);
+    color: var(--primary-text);
+    border-color: rgba(255, 255, 255, 0.8);
+    box-shadow: 0 4px 16px rgba(255, 255, 255, 0.35);
+}
+
+.btn-primary:hover:not(:disabled) {
+    transform: translateY(-2px) scale(1.02);
+    box-shadow: 0 6px 22px rgba(255, 255, 255, 0.55);
+}
+
+.btn-primary:active:not(:disabled) {
+    transform: translateY(1px) scale(0.98);
+}
+
+.btn-danger {
+    background: var(--danger-gradient);
+    color: #ffffff;
+    border-color: rgba(255, 255, 255, 0.3);
+    box-shadow: 0 4px 16px rgba(239, 68, 68, 0.4);
+}
+
+.btn-danger:hover:not(:disabled) {
+    transform: translateY(-2px) scale(1.02);
+    box-shadow: 0 6px 22px rgba(239, 68, 68, 0.6);
+}
+
+.btn-danger:active:not(:disabled) {
+    transform: translateY(1px) scale(0.98);
+}
+
+.btn-secondary {
+    background: rgba(255, 255, 255, 0.1);
+    color: #ffffff;
+    border-color: var(--glass-border);
+    backdrop-filter: blur(12px);
+}
+
+.btn-secondary:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.2);
+    border-color: rgba(255, 255, 255, 0.35);
+    transform: translateY(-1px);
+}
+
+.btn-secondary:active:not(:disabled) {
+    transform: translateY(1px);
+}
+
+/* Log Actions & Links */
+.log-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.btn-link {
+    background: none;
+    border: none;
+    padding: 0;
+    color: var(--accent-lavender);
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: color 0.2s var(--transition-smooth);
+}
+
+.btn-link:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.btn-link:hover:not(:disabled) {
+    color: #ffffff;
+    text-decoration: underline;
+}
+
+.log-card {
+    flex: 1;
+}
+
+.log-list {
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius-md);
+    background: rgba(0, 0, 0, 0.35);
+    backdrop-filter: blur(12px);
+    height: 165px;
+    overflow-y: auto;
+    padding: 7px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.log-list::-webkit-scrollbar {
+    width: 5px;
+}
+
+.log-list::-webkit-scrollbar-track {
+    background: rgba(0, 0, 0, 0.2);
+}
+
+.log-list::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.2);
+    border-radius: var(--radius-full);
+}
+
+.log-list::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.35);
+}
+
+.log-entry {
+    font-size: 11px;
+    padding: 5px 9px;
+    border-radius: var(--radius-sm);
+    border: 1px solid transparent;
+    word-break: break-word;
+    line-height: 1.4;
+}
+
+.log-info {
+    background: rgba(255, 255, 255, 0.05);
+    border-color: rgba(255, 255, 255, 0.1);
+    color: #f1f5f9;
+}
+
+.log-success {
+    background: var(--success-bg);
+    border-color: var(--success-border);
+    color: var(--success-text);
+}
+
+.log-warn {
+    background: var(--warn-bg);
+    border-color: var(--warn-border);
+    color: var(--warn-text);
+}
+
+.log-error {
+    background: var(--error-bg);
+    border-color: var(--error-border);
+    color: var(--error-text);
+}
+
+/* Animations */
+.animate-fade-down {
+    animation: fadeInSlideDown 0.6s var(--transition-smooth) forwards;
+}
+
+.animate-fade-up {
+    opacity: 0;
+    animation: fadeInSlideUp 0.6s var(--transition-smooth) forwards;
+}
+
+.delay-1 {
+    animation-delay: 0.1s;
+}
+
+.delay-2 {
+    animation-delay: 0.18s;
+}
+
+.delay-3 {
+    animation-delay: 0.26s;
+}
+
+.delay-4 {
+    animation-delay: 0.34s;
+}
+
+@keyframes fadeInSlideDown {
+    from {
+        opacity: 0;
+        transform: translateY(-12px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes fadeInSlideUp {
+    from {
+        opacity: 0;
+        transform: translateY(16px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes pulseGlow {
+
+    0%,
+    100% {
+        transform: scale(1);
+        opacity: 0.5;
+    }
+
+    50% {
+        transform: scale(1.8);
+        opacity: 0;
+    }
+}
+
+@keyframes pulseBadge {
+
+    0%,
+    100% {
+        opacity: 1;
+    }
+
+    50% {
+        opacity: 0.7;
+    }
+}
+
+@keyframes shimmer {
+    0% {
+        transform: translateX(-100%);
+    }
+
+    100% {
+        transform: translateX(100%);
+    }
+}
