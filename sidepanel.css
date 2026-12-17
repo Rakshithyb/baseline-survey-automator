@@ -415,6 +415,47 @@ h2 {
   border-color: rgba(74, 222, 128, 0.5);
 }
 
+/* Workflow Mode Selector */
+.workflow-row {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px 10px;
+  border-radius: var(--radius-row);
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--hairline);
+}
+
+.workflow-row label {
+  font-size: 10.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+}
+
+.workflow-row select {
+  width: 100%;
+  padding: 7px 9px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--hairline);
+  background: rgba(0, 0, 0, 0.45);
+  color: var(--text-main);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  outline: none;
+  cursor: pointer;
+}
+
+.workflow-row select:focus {
+  border-color: var(--hairline-strong);
+}
+
+.workflow-row select option {
+  background: #11141a;
+  color: #f1f5f9;
+}
+
 /* Buttons (Obsidian Menu Row & Pill Aesthetic) */
 .controls-grid {
   display: grid;
