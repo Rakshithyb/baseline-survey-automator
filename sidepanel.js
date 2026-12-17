@@ -780,8 +780,8 @@ function pageCheckGrazingOnlyNo() {
       bodyRows.length > 0
         ? bodyRows
         : Array.from(tbl.querySelectorAll("tr")).filter(
-            (tr) => isVisible(tr) && tr.querySelectorAll("td").length > 0
-          );
+          (tr) => isVisible(tr) && tr.querySelectorAll("td").length > 0
+        );
     rows.push(...candidateRows);
   }
 
@@ -878,8 +878,8 @@ function pageInspectFodderAndDeleteNonNone() {
       bodyRows.length > 0
         ? bodyRows
         : Array.from(tbl.querySelectorAll("tr")).filter(
-            (tr) => isVisible(tr) && tr.querySelectorAll("td").length > 0
-          );
+          (tr) => isVisible(tr) && tr.querySelectorAll("td").length > 0
+        );
     rows.push(...candidateRows);
   }
 
@@ -1050,6 +1050,36 @@ function pageFillFodderNoneAndAdd() {
   return { ok: true };
 }
 
+function pageIsLandHoldingReady() {
+  const norm = (s) => (s || "").replace(/\s+/g, " ").trim().toLowerCase();
+  const isVisible = (el) => {
+    if (!el) return false;
+    const style = window.getComputedStyle(el);
+    return style.display !== "none" && style.visibility !== "hidden" && el.getClientRects().length > 0;
+  };
+
+  const tables = Array.from(document.querySelectorAll("table")).filter(
+    (tbl) => isVisible(tbl) && !tbl.closest("nav, .navbar, header")
+  );
+  if (tables.length === 0) {
+    const bodyText = norm(document.body?.innerText || "");
+    if (bodyText.includes("no data available") || bodyText.includes("no record")) {
+      return true;
+    }
+    return false;
+  }
+
+  for (const tbl of tables) {
+    const dataTrs = Array.from(tbl.querySelectorAll("tr")).filter(
+      (tr) => isVisible(tr) && tr.querySelectorAll("td").length > 0
+    );
+    if (dataTrs.length > 0) return true;
+  }
+
+  const bodyText = norm(document.body?.innerText || "");
+  return bodyText.includes("no data") || bodyText.includes("no record");
+}
+
 function pageCheckLandHoldingType() {
   const norm = (s) => (s || "").replace(/\s+/g, " ").trim().toLowerCase();
   const isVisible = (el) => {
@@ -1063,7 +1093,26 @@ function pageCheckLandHoldingType() {
   );
 
   let rows = [];
+  let acreIdx = 5;
+  let guntaIdx = 6;
+  let centsIdx = 7;
+  let irrTypeIdx = -1;
+
   for (const tbl of tables) {
+    const headers = Array.from(tbl.querySelectorAll("thead th, tr th")).map((th) =>
+      norm(th.innerText || th.textContent)
+    );
+    const aIdx = headers.findIndex((h) => h.includes("acre"));
+    const gIdx = headers.findIndex((h) => h.includes("gunta"));
+    const cIdx = headers.findIndex((h) => h.includes("cent"));
+    const itIdx = headers.findIndex(
+      (h) => h.includes("type of irrigation") || h.includes("irrigation type")
+    );
+    if (aIdx >= 0) acreIdx = aIdx;
+    if (gIdx >= 0) guntaIdx = gIdx;
+    if (cIdx >= 0) centsIdx = cIdx;
+    if (itIdx >= 0) irrTypeIdx = itIdx;
+
     const dataTrs = Array.from(tbl.querySelectorAll("tr")).filter(
       (tr) => isVisible(tr) && tr.querySelectorAll("td").length > 0
     );
@@ -1076,20 +1125,45 @@ function pageCheckLandHoldingType() {
   });
 
   if (dataRows.length === 0) {
-    return { landType: "NONE", summary: "No saved rows in Section 9." };
+    return {
+      detectedMode: "NONE",
+      totalAcres: 0,
+      borewellNo: "1",
+      waterYieldValue: "2",
+      rowLogs: [],
+      summary: "No saved rows in Section 9."
+    };
   }
 
   let hasIrrigation = false;
   let hasDryland = false;
+  let totalAcres = 0;
+  const rowLogs = [];
   const seen = [];
 
   for (const row of dataRows) {
-    const tds = Array.from(row.querySelectorAll("td")).map((td) =>
-      norm(td.innerText || td.textContent)
+    const rawCells = Array.from(row.querySelectorAll("td")).map((td) =>
+      (td.innerText || td.textContent || "").replace(/\s+/g, " ").trim()
     );
+    rowLogs.push(rawCells);
+
+    const tds = rawCells.map(norm);
+    const acres = parseFloat(tds[acreIdx]) || 0;
+    const gunta = parseFloat(tds[guntaIdx]) || 0;
+    const cents = parseFloat(tds[centsIdx]) || 0;
+    totalAcres += acres + gunta / 40 + cents / 100;
+
+    if (irrTypeIdx >= 0) {
+      const irrVal = tds[irrTypeIdx] || "";
+      if (irrVal && !["none", "na", "n/a", "-", "no", "0", "nil"].includes(irrVal)) {
+        hasIrrigation = true;
+        seen.push(irrVal);
+      }
+    }
+
     for (const cellText of tds) {
       if (!cellText) continue;
-      if (/irrigat/i.test(cellText)) {
+      if (/irrigat|drip|sprinkler/i.test(cellText)) {
         hasIrrigation = true;
         seen.push(cellText);
       } else if (/dry\s*land|rainfed/i.test(cellText)) {
@@ -1099,14 +1173,16 @@ function pageCheckLandHoldingType() {
     }
   }
 
+  const borewellNo = totalAcres > 5 ? "2" : "1";
+  const waterYieldValue = "2";
   const summary = seen.join(", ") || norm(dataRows[0].innerText);
   if (hasIrrigation) {
-    return { landType: "IRRIGATION", summary };
+    return { detectedMode: "IRRIGATION", totalAcres, borewellNo, waterYieldValue, rowLogs, summary };
   }
   if (hasDryland) {
-    return { landType: "DRYLAND", summary };
+    return { detectedMode: "DRYLAND", totalAcres, borewellNo, waterYieldValue, rowLogs, summary };
   }
-  return { landType: "NONE", summary };
+  return { detectedMode: "NONE", totalAcres, borewellNo, waterYieldValue, rowLogs, summary };
 }
 
 function pageClickExactBackButton() {
@@ -1190,8 +1266,8 @@ function pageReadSection10BottomRow() {
       bodyRows.length > 0
         ? bodyRows
         : Array.from(tbl.querySelectorAll("tr")).filter(
-            (tr) => isVisible(tr) && tr.querySelectorAll("td").length > 0
-          );
+          (tr) => isVisible(tr) && tr.querySelectorAll("td").length > 0
+        );
 
     const dataRows = candidateRows.filter((tr) => {
       const txt = norm(tr.innerText || tr.textContent);
@@ -1207,6 +1283,9 @@ function pageReadSection10BottomRow() {
 
     const litreColIdx = headers.findIndex((h) => /household\s*use|ltr|litre/i.test(h));
     const qualityColIdx = headers.findIndex((h) => /quality/i.test(h));
+    const noColIdx = headers.findIndex((h) => /^no\.?$/i.test(h));
+
+    const noValue = noColIdx >= 0 && cells[noColIdx] ? cells[noColIdx] : "";
 
     // Prefer header-matched column, else 9th <td> (index 8), else last numeric cell
     let litreValue =
@@ -1236,6 +1315,7 @@ function pageReadSection10BottomRow() {
       oldRowSignature: norm(firstRow.innerText || firstRow.textContent),
       litreValue,
       qualityValue,
+      noValue,
       cells
     };
   }
@@ -1245,6 +1325,7 @@ function pageReadSection10BottomRow() {
     oldRowSignature: "",
     litreValue: "165",
     qualityValue: "",
+    noValue: "",
     cells: []
   };
 }
@@ -1355,6 +1436,7 @@ function pageFillSection10AndAdd(branch, refValues) {
     }
     el.dispatchEvent(new Event("input", { bubbles: true }));
     el.dispatchEvent(new Event("change", { bubbles: true }));
+    el.dispatchEvent(new Event("blur", { bubbles: true }));
   };
 
   try {
@@ -1379,13 +1461,80 @@ function pageFillSection10AndAdd(branch, refValues) {
       if (litreInput) {
         setInputVal(litreInput, String(refValues?.litreValue || "165"));
       }
-    } else {
-      // IRRIGATION branch: Borewell, Kharif, Borewell, Sweet, existing Litre
+    } else if (branch === "IRRIGATION") {
+      // IRRIGATION branch:
+      // Left card: Water source=Borewell, Status=Working, No.=keep, Water table=500, Water yield=1|2, Area irrigated=Kharif
+      // Right card: Household Water source=Borewell, Quality=Sweet, Household use (litre)=existing
       pickOption(
         waterResourceSelect,
         (t) => /bore\s*well/i.test(t),
         "Borewell (Water source)"
       );
+
+      const statusSelect = selects.find(
+        (s) =>
+          s !== waterResourceSelect &&
+          s !== areaIrrigatedSelect &&
+          s !== householdWaterSelect &&
+          s !== qualitySelect &&
+          /status/i.test(getContextText(s))
+      );
+      const statusInput = inputs.find((el) => /status/i.test(getContextText(el)));
+      if (statusSelect) {
+        pickOption(
+          statusSelect,
+          (t) => t === "working" || t.includes("working"),
+          "Working (Status)"
+        );
+      } else if (statusInput) {
+        setInputVal(statusInput, "Working");
+      }
+
+      // Locate the left card ("Irrigation Sources") for positional fallback of No., Water table, Water yield
+      const leftCardCandidates = Array.from(
+        document.querySelectorAll("fieldset, .card, .panel, div")
+      ).filter((el) => {
+        if (!isVisible(el)) return false;
+        const txt = norm(el.innerText || el.textContent);
+        return txt.includes("irrigation sources") && !txt.includes("household water");
+      });
+      const leftCard =
+        leftCardCandidates.length > 0
+          ? leftCardCandidates[leftCardCandidates.length - 1]
+          : null;
+
+      const leftInputs = leftCard
+        ? Array.from(leftCard.querySelectorAll("input")).filter((el) => {
+            if (!isVisible(el)) return false;
+            const t = (el.getAttribute("type") || "text").toLowerCase();
+            return ["text", "number", "tel", ""].includes(t);
+          })
+        : inputs;
+
+      const noInput =
+        leftInputs.find((el) => {
+          const ctx = getContextText(el);
+          return /\bno\.?\b|ಸಂಖ್ಯೆ|number/i.test(ctx) && !/phone|household|litre|table|yield/i.test(ctx);
+        }) || leftInputs[0];
+      if (noInput) {
+        setInputVal(noInput, String(refValues?.borewellNo || "1"));
+      }
+
+      const waterTableInput =
+        leftInputs.find((el) => el !== noInput && /water\s*table|feet/i.test(getContextText(el))) ||
+        leftInputs[1];
+      if (waterTableInput) {
+        setInputVal(waterTableInput, "500");
+      }
+
+      const waterYieldInput =
+        leftInputs.find(
+          (el) => el !== noInput && el !== waterTableInput && /water\s*yield|yield|ಇಳುವರಿ/i.test(getContextText(el))
+        ) || leftInputs[2];
+      if (waterYieldInput) {
+        setInputVal(waterYieldInput, String(refValues?.waterYieldValue || "2"));
+      }
+
       if (areaIrrigatedSelect) {
         pickOption(
           areaIrrigatedSelect,
@@ -1408,6 +1557,8 @@ function pageFillSection10AndAdd(branch, refValues) {
       if (litreInput) {
         setInputVal(litreInput, String(refValues?.litreValue || "165"));
       }
+    } else {
+      return { ok: false, error: `Invalid Section 10 mode: ${branch}` };
     }
   } catch (err) {
     return { ok: false, error: err.message };
@@ -1434,7 +1585,7 @@ function pageFillSection10AndAdd(branch, refValues) {
   return { ok: true };
 }
 
-function pageDeleteOldSection10Row(branch, oldRowSignature) {
+function pageDeleteFirstSection10Row() {
   const norm = (s) => (s || "").replace(/\s+/g, " ").trim().toLowerCase();
   const isVisible = (el) => {
     if (!el || el.disabled) return false;
@@ -1455,8 +1606,8 @@ function pageDeleteOldSection10Row(branch, oldRowSignature) {
       bodyRows.length > 0
         ? bodyRows
         : Array.from(tbl.querySelectorAll("tr")).filter(
-            (tr) => isVisible(tr) && tr.querySelectorAll("td").length > 0
-          );
+          (tr) => isVisible(tr) && tr.querySelectorAll("td").length > 0
+        );
     const valid = candidateRows.filter((tr) => {
       const txt = norm(tr.innerText || tr.textContent);
       return txt && !txt.includes("no data") && !txt.includes("no record") && !txt.includes("empty");
@@ -1467,27 +1618,11 @@ function pageDeleteOldSection10Row(branch, oldRowSignature) {
     }
   }
 
-  if (dataRows.length < 2) {
-    return { status: "SKIPPED", reason: `Expected >= 2 rows to delete old row, found ${dataRows.length}.` };
+  if (dataRows.length === 0) {
+    return { status: "EMPTY" };
   }
 
-  let targetRow = null;
-  if (oldRowSignature) {
-    targetRow = dataRows.find((tr) => norm(tr.innerText || tr.textContent) === oldRowSignature);
-  }
-  if (!targetRow) {
-    targetRow = dataRows.find((tr) => {
-      const txt = norm(tr.innerText || tr.textContent);
-      if (branch === "DRYLAND") {
-        return !(txt.includes("none") && txt.includes("public water supply") && txt.includes("sweet"));
-      }
-      return !(/bore\s*well/i.test(txt) && txt.includes("sweet"));
-    });
-  }
-  if (!targetRow) {
-    targetRow = dataRows[0];
-  }
-
+  const targetRow = dataRows[0];
   targetRow.scrollIntoView({ behavior: "smooth", block: "center" });
   const controls = Array.from(
     targetRow.querySelectorAll('a, button, input[type="button"], input[type="submit"], [role="button"]')
@@ -1500,7 +1635,7 @@ function pageDeleteOldSection10Row(branch, oldRowSignature) {
     controls.find((el) => getLabel(el).includes("delete"));
 
   if (!delBtn) {
-    return { status: "NO_DELETE", error: "Found old row in Section 10, but no Delete button inside it." };
+    return { status: "NO_DELETE", error: "Found existing row in Section 10, but no Delete button inside it." };
   }
 
   delBtn.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -1685,7 +1820,7 @@ async function runWorkflow2ForNumber(tabId, currentNumber, delayMs, failAndStop)
         await waitForTabComplete(tabId);
       }
     }
-  } catch (_) {}
+  } catch (_) { }
   if (!state.isRunning) return false;
 
   // Step 5: Open Section 17 — "Fodder consumption in previous year"
@@ -1823,7 +1958,7 @@ async function runWorkflow2ForNumber(tabId, currentNumber, delayMs, failAndStop)
 
     try {
       await runExec(tabId, pageInstallDialogOverride, [], "MAIN");
-    } catch (_) {}
+    } catch (_) { }
 
     const fillRes = await pollExec(
       tabId,
@@ -1899,17 +2034,39 @@ async function runWorkflow3ForNumber(tabId, currentNumber, delayMs, failAndStop)
   await waitForTabComplete(tabId);
   if (!state.isRunning) return false;
 
-  // Step 4: Verify Land Holding Type ("Dryland" vs "Irrigation")
+  // Step 4: Wait for Land Holding table to fully render, then inspect ALL rows
   state.currentStep = "CHECK_LAND_TYPE";
   render();
 
-  let branch = "NONE";
+  let detectedMode = "NONE";
+  let totalAcres = 0;
+  let borewellNo = "1";
+  let waterYieldValue = "2";
   try {
-    const landRes = await runExec(tabId, pageCheckLandHoldingType);
-    branch = landRes?.landType || "NONE";
-    await addLog(`[${currentNumber}] Land Holding detected: ${branch}`, "info");
+    await pollExec(tabId, pageIsLandHoldingReady, [], (r) => r === true, 8000);
+    await cancellableSleep(800);
+    if (!state.isRunning) return false;
 
-    if (branch === "NONE") {
+    const landRes = await runExec(tabId, pageCheckLandHoldingType);
+    detectedMode = landRes?.detectedMode || "NONE";
+    totalAcres = Number(landRes?.totalAcres || 0);
+    borewellNo = landRes?.borewellNo || (totalAcres > 5 ? "2" : "1");
+    waterYieldValue = landRes?.waterYieldValue || "2";
+
+    const rowLogs = Array.isArray(landRes?.rowLogs) ? landRes.rowLogs : [];
+    for (let i = 0; i < rowLogs.length; i += 1) {
+      await addLog(
+        `[${currentNumber}] Sec 9 Row ${i + 1}: [${rowLogs[i].join(", ")}]`,
+        "info"
+      );
+    }
+
+    await addLog(
+      `[${currentNumber}] FINAL LAND DECISION: ${detectedMode} | Total Acres: ${totalAcres.toFixed(2)}`,
+      "info"
+    );
+
+    if (detectedMode === "NONE") {
       await addLog(
         `[${currentNumber}] No Dryland or Irrigation found; skipping to next number.`,
         "warn"
@@ -1926,6 +2083,22 @@ async function runWorkflow3ForNumber(tabId, currentNumber, delayMs, failAndStop)
         await returnToBaselineSurvey(tabId, delayMs);
       }
       return true;
+    }
+
+    state.lastLandDecision = {
+      number: currentNumber,
+      detectedMode,
+      totalAcres,
+      borewellNo,
+      waterYieldValue
+    };
+    await saveState();
+
+    if (detectedMode === "IRRIGATION") {
+      await addLog(
+        `[${currentNumber}] Total Acres: ${totalAcres.toFixed(2)} -> No. = ${borewellNo}, Water yield = ${waterYieldValue}`,
+        "info"
+      );
     }
   } catch (err) {
     await failAndStop(`Step 4 (Land Holding check) error: ${err.message}`);
@@ -1997,20 +2170,79 @@ async function runWorkflow3ForNumber(tabId, currentNumber, delayMs, failAndStop)
   await cancellableSleep(delayMs);
   if (!state.isRunning) return false;
 
-  // Step 6: Read existing bottom row values, click Create New if needed, and fill Branch A/B
-  state.currentStep = "FILL_WATER_SOURCE";
+  // Step 6A: Read existing bottom row values FIRST
+  state.currentStep = "READ_WATER_ROW";
   render();
 
-  let refValues = { hasExistingRow: false, oldRowSignature: "", litreValue: "165", qualityValue: "" };
+  let refValues = { hasExistingRow: false, oldRowSignature: "", litreValue: "165", qualityValue: "", noValue: "", borewellNo, waterYieldValue };
   try {
     refValues = await runExec(tabId, pageReadSection10BottomRow);
+    refValues.borewellNo = borewellNo;
+    refValues.waterYieldValue = waterYieldValue;
     if (refValues?.hasExistingRow) {
       await addLog(
         `[${currentNumber}] Read existing row (Litre=${refValues.litreValue}, Quality=${refValues.qualityValue || "N/A"}).`,
         "info"
       );
     }
+  } catch (err) {
+    await failAndStop(`Step 6A (Read bottom row) error: ${err.message}`);
+    return false;
+  }
 
+  // Step 6B: Delete existing bottom row(s) BEFORE filling/adding new data
+  if (refValues?.hasExistingRow) {
+    state.currentStep = "DELETE_OLD_WATER_ROW";
+    render();
+
+    try {
+      for (let attempt = 0; attempt < 5 && state.isRunning; attempt += 1) {
+        await runExec(tabId, pageInstallDialogOverride, [], "MAIN");
+        const delRes = await runExec(tabId, pageDeleteFirstSection10Row);
+
+        if (delRes?.status === "EMPTY") {
+          break;
+        }
+        if (delRes?.status === "NO_DELETE") {
+          await failAndStop(delRes.error || "Could not delete existing Section 10 row.");
+          return false;
+        }
+        if (delRes?.status === "CLICKED_DELETE") {
+          await addLog(`[${currentNumber}] Deleted existing Section 10 row before adding new data.`, "info");
+          await cancellableSleep(delayMs);
+          await waitForTabComplete(tabId);
+          if (!state.isRunning) return false;
+
+          const stillForm = await runExec(tabId, pageIsSection10FormVisible);
+          if (!stillForm) {
+            await runExec(tabId, pageInstallDialogOverride, [], "MAIN");
+            const confRes = await pollExec(
+              tabId,
+              pageConfirmDelete,
+              [],
+              (r) => Boolean(r?.ok),
+              3500
+            );
+            if (confRes?.ok) {
+              await addLog(`[${currentNumber}] Confirmed delete ("${confRes.label}").`, "info");
+              await cancellableSleep(delayMs);
+              await waitForTabComplete(tabId);
+            }
+          }
+        }
+      }
+    } catch (err) {
+      await failAndStop(`Step 6B (Delete existing row) error: ${err.message}`);
+      return false;
+    }
+  }
+  if (!state.isRunning) return false;
+
+  // Step 6C: Fill Section 10 form & click "Add Data"
+  state.currentStep = "FILL_WATER_SOURCE";
+  render();
+
+  try {
     const formVisible = await runExec(tabId, pageIsSection10FormVisible);
     if (!formVisible) {
       let createBtn = await runExec(tabId, pageClickByText, ["Create New"]);
@@ -2025,11 +2257,12 @@ async function runWorkflow3ForNumber(tabId, currentNumber, delayMs, failAndStop)
       }
     }
 
+    await addLog(`[${currentNumber}] Executing Section 10 using mode: ${detectedMode}`, "info");
     await runExec(tabId, pageInstallDialogOverride, [], "MAIN");
     const fillRes = await pollExec(
       tabId,
       pageFillSection10AndAdd,
-      [branch, refValues],
+      [detectedMode, refValues],
       (r) => Boolean(r?.ok),
       5000
     );
@@ -2039,66 +2272,16 @@ async function runWorkflow3ForNumber(tabId, currentNumber, delayMs, failAndStop)
     }
 
     await addLog(
-      `[${currentNumber}] Submitted new Section 10 row (${branch === "DRYLAND" ? "Dryland -> None / Public Water Supply / Sweet" : "Irrigation -> Borewell / Borewell"}).`,
+      `[${currentNumber}] Submitted new Section 10 row (${detectedMode === "DRYLAND" ? "Dryland -> None / Public Water Supply / Sweet" : `Irrigation -> Borewell / No=${borewellNo} / Yield=${waterYieldValue}`}).`,
       "info"
     );
   } catch (err) {
-    await failAndStop(`Step 6 (Fill Section 10) error: ${err.message}`);
+    await failAndStop(`Step 6C (Fill Section 10) error: ${err.message}`);
     return false;
   }
 
   await cancellableSleep(delayMs);
   await waitForTabComplete(tabId);
-  if (!state.isRunning) return false;
-
-  // Step 7: Delete the old saved row in the bottom table
-  if (refValues?.hasExistingRow) {
-    state.currentStep = "DELETE_OLD_WATER_ROW";
-    render();
-
-    try {
-      await runExec(tabId, pageInstallDialogOverride, [], "MAIN");
-      const delRes = await runExec(tabId, pageDeleteOldSection10Row, [
-        branch,
-        refValues.oldRowSignature
-      ]);
-
-      if (delRes?.status === "NO_DELETE") {
-        await failAndStop(delRes.error || "Could not delete old Section 10 row.");
-        return false;
-      }
-
-      if (delRes?.status === "CLICKED_DELETE") {
-        await addLog(`[${currentNumber}] Clicked Delete on old Section 10 row.`, "info");
-        await cancellableSleep(delayMs);
-        await waitForTabComplete(tabId);
-        if (!state.isRunning) return false;
-
-        const stillForm = await runExec(tabId, pageIsSection10FormVisible);
-        if (!stillForm) {
-          await runExec(tabId, pageInstallDialogOverride, [], "MAIN");
-          const confRes = await pollExec(
-            tabId,
-            pageConfirmDelete,
-            [],
-            (r) => Boolean(r?.ok),
-            3500
-          );
-          if (confRes?.ok) {
-            await addLog(`[${currentNumber}] Confirmed delete ("${confRes.label}").`, "info");
-            await cancellableSleep(delayMs);
-            await waitForTabComplete(tabId);
-          }
-        }
-      } else if (delRes?.reason) {
-        await addLog(`[${currentNumber}] Old row delete skipped: ${delRes.reason}`, "warn");
-      }
-    } catch (err) {
-      await failAndStop(`Step 7 (Delete old row) error: ${err.message}`);
-      return false;
-    }
-  }
-
   if (!state.isRunning) return false;
 
   // Step 8: Return to Baseline Survey & Repeat
@@ -2108,7 +2291,7 @@ async function runWorkflow3ForNumber(tabId, currentNumber, delayMs, failAndStop)
   state.results.push({
     number: currentNumber,
     status: "Completed",
-    note: `Workflow 3 (${branch}) updated Section 10`,
+    note: `Workflow 3 (${detectedMode}, ${totalAcres.toFixed(2)} ac) updated Section 10`,
     timestamp: new Date().toISOString()
   });
   state.currentIndex += 1;
