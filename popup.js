@@ -70,10 +70,10 @@
 
     const particleColors = [
         "#ffffff",
-        "#f3e8ff",
-        "#e9d5ff",
-        "#d8b4fe",
-        "#c084fc"
+        "#f5f5f5",
+        "#e5e5e5",
+        "#d4d4d4",
+        "#a3a3a3"
     ];
 
     class TrailParticle {

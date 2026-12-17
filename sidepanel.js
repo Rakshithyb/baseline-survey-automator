@@ -70,10 +70,10 @@
 
   const particleColors = [
     "#ffffff",
-    "#f3e8ff",
-    "#e9d5ff",
-    "#d8b4fe",
-    "#c084fc"
+    "#f5f5f5",
+    "#e5e5e5",
+    "#d4d4d4",
+    "#a3a3a3"
   ];
 
   class TrailParticle {
@@ -187,6 +187,8 @@ const DEFAULT_STATE = {
   isRunning: false,
   currentStep: "READY",
   stepDelay: 2,
+  loginUsername: "PRF00202",
+  loginPassword: "tmp123",
   results: [],
   logs: []
 };
@@ -206,6 +208,9 @@ const els = {
   progressText: document.getElementById("progressText"),
   progressBarFill: document.getElementById("progressBarFill"),
   stepDelayInput: document.getElementById("stepDelayInput"),
+  loginUsernameInput: document.getElementById("loginUsernameInput"),
+  loginPasswordInput: document.getElementById("loginPasswordInput"),
+  loginBtn: document.getElementById("loginBtn"),
   startBtn: document.getElementById("startBtn"),
   pauseBtn: document.getElementById("pauseBtn"),
   skipBtn: document.getElementById("skipBtn"),
@@ -283,6 +288,8 @@ function render() {
   els.queueCountBadge.textContent = `${total} loaded`;
   els.stepBadge.textContent = state.currentStep || "READY";
   els.stepDelayInput.value = String(state.stepDelay ?? 2);
+  els.loginUsernameInput.value = state.loginUsername ?? "PRF00202";
+  els.loginPasswordInput.value = state.loginPassword ?? "tmp123";
 
   if (!hasNumbers) {
     els.progressText.textContent = "No numbers loaded yet.";
@@ -305,6 +312,9 @@ function render() {
   els.fileInput.disabled = state.isRunning;
   els.loadPastedBtn.disabled = state.isRunning;
   els.stepDelayInput.disabled = state.isRunning;
+  els.loginUsernameInput.disabled = state.isRunning;
+  els.loginPasswordInput.disabled = state.isRunning;
+  els.loginBtn.disabled = state.isRunning;
 
   if (state.logs.length === 0) {
     els.activityLog.innerHTML =
@@ -356,6 +366,85 @@ function pageInstallDialogOverride() {
     console.log("Auto-confirmed:", msg);
     return true;
   };
+}
+
+function pageCheckLoginVisible() {
+  const pw = document.querySelector('input[type="password"]');
+  if (!pw || pw.disabled) return false;
+  const style = window.getComputedStyle(pw);
+  return style.display !== "none" && style.visibility !== "hidden" && pw.getClientRects().length > 0;
+}
+
+function pagePerformLogin(username, password) {
+  const norm = (s) => (s || "").replace(/\s+/g, " ").trim().toLowerCase();
+  const isVisible = (el) => {
+    if (!el || el.disabled) return false;
+    const style = window.getComputedStyle(el);
+    return style.display !== "none" && style.visibility !== "hidden" && el.getClientRects().length > 0;
+  };
+
+  const pwInput = Array.from(document.querySelectorAll('input[type="password"]')).find(isVisible);
+  if (!pwInput) {
+    return { ok: false, error: 'Could not find visible password input (input[type="password"]).' };
+  }
+
+  const userCandidates = [
+    ...document.querySelectorAll('input[name*="user" i], input[id*="user" i], input[placeholder*="user" i]'),
+    ...document.querySelectorAll('input[type="text"], input:not([type])')
+  ].filter(isVisible);
+  const userInput = userCandidates[0];
+
+  if (!userInput) {
+    return { ok: false, error: "Could not find visible username input." };
+  }
+
+  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+  const fillField = (el, val) => {
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    el.focus();
+    if (setter) {
+      setter.call(el, "");
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+      setter.call(el, val);
+    } else {
+      el.value = val;
+    }
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+    el.dispatchEvent(new Event("change", { bubbles: true }));
+  };
+
+  fillField(userInput, username);
+  fillField(pwInput, password);
+
+  const scope = pwInput.form || document;
+  const submitCandidates = Array.from(
+    scope.querySelectorAll('button[type="submit"], input[type="submit"], button, input[type="button"], a')
+  ).filter(isVisible);
+
+  const getLabel = (el) => norm(el.innerText || el.textContent || el.value || el.getAttribute("value"));
+  const loginBtn =
+    submitCandidates.find((el) => el.type === "submit") ||
+    submitCandidates.find((el) => {
+      const txt = getLabel(el);
+      return txt.includes("login") || txt.includes("sign in");
+    });
+
+  if (loginBtn) {
+    loginBtn.scrollIntoView({ behavior: "smooth", block: "center" });
+    loginBtn.click();
+    return { ok: true };
+  }
+
+  if (pwInput.form) {
+    if (typeof pwInput.form.requestSubmit === "function") {
+      pwInput.form.requestSubmit();
+    } else {
+      pwInput.form.submit();
+    }
+    return { ok: true };
+  }
+
+  return { ok: false, error: "Could not find Login / Sign In submit button." };
 }
 
 function pageCheckPhoneInput() {
@@ -732,6 +821,22 @@ async function returnToBaselineSurvey(tabId, delayMs) {
   return false;
 }
 
+async function performAutoLogin(tabId, username, password) {
+  const delayMs = (Number(state.stepDelay) > 0 ? Number(state.stepDelay) : 2) * 1000;
+  try {
+    await runExec(tabId, pageInstallDialogOverride, [], "MAIN");
+  } catch (_) { }
+
+  const res = await runExec(tabId, pagePerformLogin, [username, password]);
+  if (!res?.ok) {
+    throw new Error(res?.error || "Auto-login failed.");
+  }
+
+  await addLog(`[Login] Auto-login submitted for ${username}`, "success");
+  await cancellableSleep(delayMs);
+  await waitForTabComplete(tabId);
+}
+
 async function startAutomationLoop() {
   if (state.isRunning || state.numbers.length === 0) return;
 
@@ -770,6 +875,20 @@ async function startAutomationLoop() {
       try {
         await runExec(tab.id, pageInstallDialogOverride, [], "MAIN");
       } catch (_) { }
+
+      // Auto-login check before processing each number
+      try {
+        const onLoginPage = await runExec(tab.id, pageCheckLoginVisible);
+        if (onLoginPage) {
+          state.currentStep = "AUTO_LOGIN";
+          render();
+          await performAutoLogin(tab.id, state.loginUsername, state.loginPassword);
+          if (!state.isRunning) break;
+        }
+      } catch (err) {
+        await failAndStop(`Auto-login error: ${err.message}`);
+        break;
+      }
 
       // Step 1: Ensure we are on Baseline Survey
       state.currentStep = "GOTO_BASELINE";
@@ -1051,6 +1170,28 @@ function bindEvents() {
     state.stepDelay = Number.isFinite(val) && val >= 0.5 ? val : 2;
     await saveState();
     render();
+  });
+
+  const saveCredentials = async () => {
+    state.loginUsername = els.loginUsernameInput.value.trim() || "PRF00202";
+    state.loginPassword = els.loginPasswordInput.value;
+    await saveState();
+  };
+  els.loginUsernameInput.addEventListener("change", saveCredentials);
+  els.loginPasswordInput.addEventListener("change", saveCredentials);
+
+  els.loginBtn.addEventListener("click", async () => {
+    await saveCredentials();
+    try {
+      const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+      if (!tab || !tab.id) {
+        await addLog("[Login] No active browser tab found.", "error");
+        return;
+      }
+      await performAutoLogin(tab.id, state.loginUsername, state.loginPassword);
+    } catch (err) {
+      await addLog(`[Login] ${err.message}`, "error");
+    }
   });
 
   els.startBtn.addEventListener("click", startAutomationLoop);
